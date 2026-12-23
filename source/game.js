@@ -43,7 +43,7 @@ const here=(s,x)=>x.off<=0;
 const team=(c,r)=>c.staff.filter(x=>x.role===r),present=(c,r)=>c.staff.some(x=>x.role===r&&x.off<=0)&&!c.strike;
 function person(role,sal){const sk=rnd(.75,1.3);return{id:uid(),n:name(),age:int(19,58),role,sal:sal||R(ROLE[role][1]*(.72+.28*sk)*rnd(.93,1.1)/10)*10,skill:R(sk*100)/100,moral:int(62,78),fat:int(5,20),loy:int(40,75),trait:pick(TRAITS),flaw:pick(FLAWS),since:0,warn:0,off:0,fault:null,hist:[],chat:[],praise:-9}}
 function newCo(n,sector,scale=1){return{id:uid(),n,sector,scale,lvl:1,shelf:0,pop:50,prods:[],stock:{},staff:[],hist:[],need:{},ads:[],fx:[],auto:true,strike:0,low:0,safe:0,slogan:'',color:'#ffd23f',desc:'',f:1,last:null,cands:{},cday:{},lastNew:-9}}
-function newGame(n,sector,diff){const s={v:2,day:1,cash:{facile:2e6,normal:1e6,difficile:5e5}[diff],debt:0,diff,cos:[],cur:0,firms:[],news:[],papers:[],logs:[],orders:[],events:[],days:[],deals:[],itv:-9,red:0,over:null,free:false,cool:{},todo:{},popday:{},sales:[],owner:n};
+function newGame(n,sector,diff){const s={v:2,day:1,cash:{facile:2e6,normal:1e6,difficile:5e5,sable:1e15}[diff],debt:0,diff,cos:[],cur:0,firms:[],news:[],papers:[],logs:[],orders:[],events:[],days:[],deals:[],itv:-9,red:0,over:null,free:false,cool:{},todo:{},popday:{},sales:[],owner:n,freq:'frequent',sand:diff==='sable'};if(s.sand)s.free=true;
  const c=newCo(n,sector);c.mine0=true;s.cos.push(c);
  s.firms=FIRMS.map(([n,k,v],i)=>({id:'f'+i,n,sector:k,val:v*100,min:rnd(.92,1.12),trust:50,trait:pick(TRAITS),rep:name(),pop:int(40,75),mine:false,group:'',chat:[],tries:0,tday:0}));
  news(s,c,`${n} ouvre ses portes`,'Un nouveau visage arrive dans le quartier. Les habitants sont curieux de voir ce que ça donne.',0);return s}
@@ -77,7 +77,7 @@ const wages=c=>R(sum(c.staff.filter(x=>!x.unpaid),x=>x.sal)*100/30)*c.scale;
 const equip=c=>R(3e5*c.f*1.3**(c.lvl-1))*c.scale*(c.f>2?.3:1);
 const avg=c=>c.hist.length?sum(c.hist)/c.hist.length:0;
 const coVal=c=>R(Math.max(0,avg(c))*60*Math.min(1,c.hist.length/10)+stockVal(c)+equip(c));
-const groupVal=s=>s.cash-s.debt+sum(s.cos,coVal);
+const groupVal=s=>(s.sand?0:s.cash)-s.debt+sum(s.cos,coVal);
 const loanMax=s=>Math.max(0,R(sum(s.cos,coVal)*.5)-s.debt);
 const ranking=s=>[...s.firms.filter(f=>!f.mine).map(f=>({f,n:f.n,v:f.val,sector:f.sector})),{me:1,n:'Ton groupe',v:groupVal(s),sector:s.cos[0]?.sector||'resto'}].sort((a,b)=>b.v-a.v);
 function buyProb(p){const r=p.price/p.ref;return r<=1?Math.min(1,.95+(1-r)*.15):clamp(.95-(r-1)*.95,.01,1)}
@@ -108,7 +108,7 @@ function runCo(s,c){
  for(const e of c.staff){e.since++;if(e.off>0){e.off--;if(!e.off)e.unpaid=false;e.fat=Math.max(0,e.fat-14)}else e.fat=clamp(e.fat+(load>.95?1.6:-1.2)-.3,0,100);
   const t=clamp(62+(e.sal/ROLE[e.role][1]-1)*110-e.fat*.25+(rh?6:0),0,95);e.moral=clamp(e.moral+(t-e.moral)*.05,0,100);e.loy=clamp(e.loy+(e.moral-50)*.01,0,100)}
  c.ads=c.ads.filter(a=>--a.left>0);c.fx=c.fx.filter(a=>--a.left>0);if(c.strike)c.strike--;if(c.safe)c.safe--;
- const m=c.staff.length?sum(c.staff,e=>e.moral)/c.staff.length:99;c.low=m<30?c.low+1:0}
+ const m=c.staff.length?sum(c.staff,e=>e.moral)/c.staff.length:99;c.low=m<36?c.low+1:0}
 function dailyNews(s,c){const ch=c.prods.filter(p=>p.price!==p.old);if(ch.length){const d=clamp(-sum(ch,p=>Math.log(p.price/p.old))*7,-6,6),p=ch[0];
   news(s,c,ch.length>1?`${c.n} revoit ${ch.length} prix`:`${p.n} passe de ${eur(p.old)} à ${eur(p.price)}`,d<0?'Les habitués grognent devant la nouvelle étiquette.':'Les clients apprécient le geste.',d);ch.forEach(p=>p.old=p.price)}}
 const WEATHER=[['Soleil',1.05],['Ciel gris',1],['Ciel gris',1],['Pluie',.9],['Canicule',.95],['Grand beau temps',1.1]];
@@ -118,7 +118,7 @@ function endDay(s){if(s.over||s.events.length||!s.cos.length)return false;s.todo
  const T=k=>sum(s.cos,c=>c.last[k]);s.days.push({d:s.day,rev:T('rev'),buy:T('buy'),cogs:T('cogs'),w:T('w'),l:T('l'),ex:T('ex'),waste:T('waste'),it,p:T('p')-it,cash:s.cash,val:groupVal(s),n:sum(s.cos,c=>c.last.N*c.scale),ok:sum(s.cos,c=>c.last.ok*c.scale)});if(s.days.length>400)s.days.shift();
  trimLogs(s);s.firms.forEach(f=>{if(!f.mine){f.val=R(f.val*(1.0002+rnd(-.006,.006)));f.pop=clamp(f.pop+rnd(-1,1),15,95)}});
  s.deals=s.deals.filter(d=>d.until>s.day);
- s.day++;s.popday={};s.cos.forEach(c=>c._t=480);
+ if(s.sand)s.cash=1e15;s.day++;s.popday={};s.cos.forEach(c=>c._t=480);
  if(s.cash<0){s.red++;if(s.red>7)s.over='lose'}else s.red=0;
  if(!s.over&&!s.free&&s.firms.length&&ranking(s)[0].me)s.over='win';
  if(!s.over)rollEvents(s);return true}
@@ -148,8 +148,8 @@ function robbery(s,c){const g=present(c,'securite'),fail=g&&Math.random()<.5,L=O
  o:fail?[['Féliciter la sécurité en public',[['moral',5],['pop',2]]],['Porter plainte discrètement',[['pop',1]]]]:[['Porter plainte et prévenir la presse',[['pop',3]]],['Installer une alarme (300 €) : aucun vol pendant 15 jours',[['cash',-300],['safe',15]]],['Ne rien faire',[['pop',-1]]]]}}
 const ev=(id,c,t,x,o,more={})=>({id,c:c.id,t,x,o,...more});
 const EV=[
-(s,c)=>s.day>5&&!c.safe&&units(c)>0&&robbery(s,c),
-(s,c)=>s.day>5&&!c.safe&&units(c)>0&&robbery(s,c),
+(s,c)=>s.day>3&&!c.safe&&units(c)>0&&robbery(s,c),
+(s,c)=>s.day>3&&!c.safe&&units(c)>0&&robbery(s,c),
 (s,c)=>c.prods.length&&ev('hyg',c,'Contrôle surprise','Un inspecteur visite tes locaux et note tout.',c.waste?[['Payer l’amende (250 €)',[['cash',-250],['pop',-1]]],['Contester et risquer l’article dans le journal',[['pop',-5]]]]:[['Afficher la bonne note en vitrine',[['pop',4]]],['Remercier et reprendre le travail',[['pop',2]]]]),
 (s,c)=>['resto','commerce'].includes(c.sector)&&units(c)>0&&ev('frigo',c,'Panne de frigo','Les produits frais ne tiendront pas la journée.',[['Réparer en urgence (400 €)',[['cash',-400]]],['Jeter tous les produits frais',[['fresh',1]]]]),
 (s,c)=>s.orders.some(o=>o.c===c.id)&&ev('livr',c,'Livraison en retard','Le camion du fournisseur est bloqué.',[['Attendre un jour de plus',[['late',1]]],['Annuler et être remboursé',[['cancel',1]]]]),
@@ -163,13 +163,35 @@ const EV=[
 (s,c)=>!s.deals.some(d=>d.g==='treve'&&d.until>s.day)&&ev('prix',c,'Un concurrent casse ses prix','Certains de tes clients vont voir ailleurs.',[['Lancer une opération spéciale (150 €)',[['cash',-150],['pop',1]]],['Attendre que ça passe : − 20 % de clients pendant 4 jours',[['cl',.8,4]]]]),
 (s,c)=>s.day>20&&ev('fisc',c,'Contrôle fiscal',present(c,'daf')?'Ton directeur financier a tout préparé.':'Il manque quelques papiers.',present(c,'daf')?[['Présenter les comptes : tout est en ordre',[['pop',1]]]]:[['Payer le redressement (350 €)',[['cash',-350]]],['Négocier longtemps (180 €, et ça se sait)',[['cash',-180],['pop',-3]]]]),
 (s,c)=>{const f=near(s);const g=pick(['livraison','pub','produit']);const prop=dealFor(s,c,f,g);return ev('part',c,`${f.n} te propose un partenariat`,`${f.rep} propose : ${DEAL[g][0].toLowerCase()} pendant 30 jours, pour ${eur(prop.cost)}. Effet : + ${DEAL[g][1]} % de clients.`,[...(s.cash>=prop.cost?[['Signer',[['deal',1],['trust',8]]]]:[]),['Refuser poliment',[['trust',-1]]]],{firm:f.id,prop})},
-(s,c)=>{if(s.day<25||s.cos.length<2)return;const f=pick(s.firms.filter(f=>!f.mine&&f.val>coVal(c)));if(!f)return;const price=R(coVal(c)*rnd(.95,1.25));return ev('rachat',c,`${f.n} veut racheter ${c.n}`,`${f.rep} propose ${eur(price)}. Ta société est estimée à ${eur(coVal(c))}.`,[['Vendre à ce prix',[['sell',1]]],['Refuser',[]]],{firm:f.id,price})}
+(s,c)=>{if(s.day<20||s.cos.length<2)return;const f=pick(s.firms.filter(f=>!f.mine&&f.val>coVal(c)));if(!f)return;const price=R(coVal(c)*rnd(.95,1.25));return ev('rachat',c,`${f.n} veut racheter ${c.n}`,`${f.rep} propose ${eur(price)}. Ta société est estimée à ${eur(coVal(c))}.`,[['Vendre à ce prix',[['sell',1]]],['Refuser',[]]],{firm:f.id,price})}
 ];
-function staffEv(s,c,f){const L=c.staff.filter(x=>x.off<=0&&x.since>3);return L.length&&f(pick(L))}
+function staffEv(s,c,f){const L=c.staff.filter(x=>x.off<=0&&x.since>1);return L.length&&f(pick(L))}
 function near(s){const v=groupVal(s);return pick(s.firms.filter(f=>!f.mine).sort((a,b)=>Math.abs(Math.log(a.val/v))-Math.abs(Math.log(b.val/v))).slice(0,6))}
-function rollEvents(s){for(const c of s.cos)if(c.low>=3&&!c.strike&&!(s.cool['greve'+c.id]>s.day)){s.cool['greve'+c.id]=s.day+6;c.strike=3;const rep=pick(c.staff);s.events.push(ev('greve',c,`Grève chez ${c.n}`,`Le moral est au plus bas. ${rep.n} parle au nom de l’équipe.`,[['Augmenter tout le monde de 10 %',[['raiseAll',10],['calm',1],['pop',2]]],['Verser une prime de 150 € à chacun',[['cash',-150*c.staff.length],['moral',22],['calm',1]]],['Refuser : la grève dure 3 jours',[['pop',-4]]]],{p:rep.id}))}
- if(Math.random()<Math.min(.35,.17+.03*s.cos.length)){const c=pick(s.cos);for(let k=0;k<8;k++){const n=int(0,EV.length-1);if((s.cool[n]||0)>s.day)continue;const e=EV[n](s,c);if(e){s.cool[n]=s.day+5;if(n<2)s.cool[0]=s.cool[1]=s.day+5;s.events.push(e);break}}}
- else if(s.day-s.itv>9&&!(s.cool.presse>s.day)&&!s.press&&Math.random()<.12&&s.day>4){const c=s.cos[0];s.cool.presse=s.day+8;s.events.push(ev('presse',c,'Une journaliste veut te parler','Une interview peut attirer des clients, ou en faire fuir.',[['Accepter l’interview',[['presse',1]]],['Refuser poliment',[]]]))}}
+EV.push(
+(s,c)=>staffEv(s,c,p=>ev('dprime',c,`${p.n} demande une prime`,`« J’ai donné le maximum ces derniers jours. » Moral : ${R(p.moral)} sur 100.`,[['Verser 80 €',[['cash',-80],['pm',12]]],['Promettre pour plus tard',[['pm',-4]]],['Refuser',[['pm',-11]]]],{p:p.id})),
+(s,c)=>staffEv(s,c,p=>ev('malade',c,`${p.n} est malade`,'Impossible de venir travailler aujourd’hui.',[['Souhaiter un bon rétablissement : 2 jours de repos',[['off',2],['pm',8]]],['Demander de venir quand même',[['pm',-18],['pop',-1]]]],{p:p.id})),
+(s,c)=>staffEv(s,c,p=>{const f=near(s);return ev('debauche',c,`${f.n} veut te prendre ${p.n}`,'Une offre d’embauche est arrivée, avec un meilleur salaire.',[['Augmenter de 8 % pour garder ton équipe',[['raise',8],['pm',8]]],['Laisser partir ou rester, sans rien offrir',[['quit',.5],['pm',-4]]]],{p:p.id})}),
+(s,c)=>staffEv(s,c,p=>ev('materiel',c,'L’équipe veut du meilleur matériel',`${p.n} parle au nom de ses collègues.`,[['Acheter le matériel (180 €)',[['cash',-180],['moral',8]]],['Dire non',[['moral',-5]]]],{p:p.id})),
+(s,c)=>staffEv(s,c,p=>ev('horaires',c,`${p.n} veut changer ses horaires`,'Pour aller chercher ses enfants à l’école.',[['Accepter',[['pm',11]]],['Accepter une semaine sur deux',[['pm',3]]],['Refuser',[['pm',-10]]]],{p:p.id})),
+(s,c)=>c.staff.length>1&&!c.strike&&avgMoral(c)<68&&staffEv(s,c,p=>ev('preavis',c,`Menace de grève chez ${c.n}`,`${p.n} prévient : sans geste de ta part, l’équipe s’arrête. Moral moyen : ${R(avgMoral(c))} sur 100.`,[['Augmenter toute l’équipe de 4 %',[['raiseAll',4],['pop',1]]],[`Offrir une prime à chacun (${60*c.staff.length} €)`,[['cash',-60*c.staff.length],['moral',12]]],['Ne pas céder : grève de 2 jours',[['strike',2],['moral',-4],['pop',-3]]]],{p:p.id})),
+(s,c)=>ev('rumeur',c,'Une rumeur circule sur toi','Un message très partagé dit que tes produits ne sont pas de bonne qualité.',[['Ouvrir tes portes aux curieux (70 €)',[['cash',-70],['pop',3]]],['Répondre avec humour',[['pop',Math.random()<.6?2:-3]]],['Ignorer',[['pop',-2]]]]),
+(s,c)=>ev('star',c,`${name()}, une célébrité, entre chez ${c.n}`,'Tout le monde sort son téléphone.',[['Offrir le repas ou les achats (50 €)',[['cash',-50],['cl',1.35,3]]],['Demander une photo',[['cl',1.15,2]]]]),
+(s,c)=>ev('fuite',c,'Fuite d’eau dans la boutique','Le sol est trempé et les clients glissent.',[['Appeler un plombier (150 €)',[['cash',-150]]],['Éponger soi-même : − 25 % de clients pendant 2 jours',[['cl',.75,2]]]]),
+(s,c)=>ev('courant',c,'Coupure de courant','Tout le quartier est dans le noir.',[['Louer un générateur (110 €)',[['cash',-110],['pop',1]]],['Ouvrir à la bougie : − 30 % de clients aujourd’hui',[['cl',.7,2],['pop',1]]]]),
+(s,c)=>ev('don',c,'Une association te demande de l’aide','Elle organise une fête pour les enfants du quartier.',[['Donner 90 €',[['cash',-90],['pop',4]]],['Refuser',[['pop',-1]]]]),
+(s,c)=>s.day>3&&!c.safe&&units(c)>0&&ev('louche',c,'Quelqu’un rôde devant la réserve','Un voisin l’a vu regarder la serrure.',[['Changer les serrures (90 €) : aucun vol pendant 8 jours',[['cash',-90],['safe',8]]],['Ne rien faire',[]]]));
+const EVG=EV.map((_,i)=>i<2||i===EV.length-1?'v':[8,9,10,11].includes(i)||i>=16&&i<=21?'s':'o'),FREQ={calme:.2,normal:.38,frequent:.58};
+const avgMoral=c=>c.staff.length?sum(c.staff,e=>e.moral)/c.staff.length:99;
+function strikeEv(s,c){s.cool['greve'+c.id]=s.day+5;c.strike=3;const rep=pick(c.staff);return ev('greve',c,`Grève chez ${c.n}`,`Le moral est au plus bas. ${rep.n} parle au nom de l’équipe.`,[['Augmenter tout le monde de 10 %',[['raiseAll',10],['calm',1],['pop',2]]],[`Verser une prime de 150 € à chacun (${150*c.staff.length} €)`,[['cash',-150*c.staff.length],['moral',22],['calm',1]]],['Refuser : la grève dure 3 jours',[['pop',-4]]]],{p:rep.id})}
+function draw1(s,c,g){const L=EV.map((f,i)=>i).filter(i=>EVG[i]===g).sort(()=>Math.random()-.5);for(const i of L){const e=EV[i](s,c);if(e){if((s.cool[e.id+c.id]||0)>s.day)continue;s.cool[e.id+c.id]=s.day+(e.id==='vol'?6:3);return e}}}
+// robbery() agit dès le tirage : vérifier le délai avant
+function rollEvents(s){const f=FREQ[s.freq]||FREQ.frequent;for(const c of s.cos)if(c.low>=2&&!c.strike&&!(s.cool['greve'+c.id]>s.day))s.events.push(strikeEv(s,c));
+ let p=Math.min(f*1.2,f+.02*(s.cos.length-1));for(let k=0;k<2&&s.events.length<2;k++,p*=.35)if(s.day>1&&Math.random()<p){const c=pick(s.cos);if(s.events.some(e=>e.c===c.id))continue;const x=Math.random();let g=x<.2?'v':x<.65?'s':'o';if(g==='v'&&(s.cool['vol'+c.id]||0)>s.day)g='s';const e=draw1(s,c,g)||draw1(s,c,'o');if(e)s.events.push(e)}
+ if(!s.events.length&&s.day-s.itv>9&&!(s.cool.presse>s.day)&&!s.press&&Math.random()<.15&&s.day>4){const c=s.cos[0];s.cool.presse=s.day+8;s.events.push(ev('presse',c,'Une journaliste veut te parler','Une interview peut attirer des clients, ou en faire fuir.',[['Accepter l’interview',[['presse',1]]],['Refuser poliment',[]]]))}}
+// bac à sable : provoquer un événement précis
+const TRIG=[['vol','Un vol'],['greve','Une grève'],['conge','Un congé'],['augm','Une augmentation'],['faute','Une faute'],['crit','Un critique'],['viral','Une vidéo virale'],['frigo','Une panne'],['part','Un partenariat'],['presse','Une interview']];
+function trigger(s,c,id){let e;if(id==='vol')e=units(c)&&robbery(s,c);else if(id==='greve')e=c.staff.length&&strikeEv(s,c);else if(id==='presse')e=!s.press&&ev('presse',c,'Une journaliste veut te parler','Une interview peut attirer des clients, ou en faire fuir.',[['Accepter l’interview',[['presse',1]]],['Refuser poliment',[]]]);
+ else{const i={crit:5,viral:6,frigo:3,conge:8,augm:9,faute:10,part:14}[id];e=EV[i](s,c)}if(e)s.events.push(e);return!!e}
 function resolve(s,n){const e=s.events[0];if(!e)return;const c=s.cos.find(c=>c.id===e.c)||s.cos[0],o=e.o[n];if(!o)return;s.events.shift();e.pop=0;applyFx(s,c,o[1],e);news(s,c,e.t,`${e.x} Réponse de la direction : « ${o[0].replace(/ \(.*?\)/,'').replace(/ :.*/,'')} ». ${e.after||''}`,e.pop);return{e,c,fx:o[1]}}
 // ---- salariés
 function cands(s,c,r){if(!c.cands[r]||c.cday[r]===undefined||s.day-c.cday[r]>=3){c.cands[r]=Array.from({length:4},()=>person(r));c.cday[r]=s.day}return c.cands[r]}
@@ -205,4 +227,4 @@ function buyers(s,c){const v=coVal(c);return s.firms.filter(f=>!f.mine&&f.val>v*
 function sellCo(s,c,fid,price){if(s.cos.length<2)return'Tu dois garder au moins une entreprise.';const b=s.firms.find(f=>f.id===fid);if(!b)return'Acheteur introuvable.';s.cash+=price;const v=Math.max(coVal(c),1e5);let f=s.firms.find(f=>f.id===c.firm);if(f){f.mine=false;f.val=v;f.pop=c.pop}else{f={id:'n'+uid(),n:c.n,sector:c.sector,val:v,min:rnd(.95,1.15),trust:50,trait:pick(TRAITS),rep:name(),pop:c.pop,mine:false,chat:[],tries:0,tday:0};s.firms.push(f)}f.group=b.n;b.val+=R(price*.1);
  s.cos=s.cos.filter(x=>x!==c);s.orders=s.orders.filter(o=>o.c!==c.id);s.deals=s.deals.filter(o=>o.c!==c.id);s.events=s.events.filter(o=>o.c!==c.id);s.cur=0;news(s,null,`${b.n} reprend ${c.n}`,`${s.owner} vend l’entreprise pour ${eur(price)}.`);return''}
 function borrow(s,x){x=Math.min(x,loanMax(s));if(x>0){s.debt+=x;s.cash+=x}}function repay(s,x){x=Math.min(x,s.debt,s.cash);if(x>0){s.debt-=x;s.cash-=x}}
-if(typeof module!=='undefined')module.exports={SECT,FIRMS,ROLE,ROLES,newGame,newCo,addProduct,order,advice,endDay,skip,resolve,cands,hire,person,coVal,groupVal,offer,ask,floor,buyFirm,buyers,sellCo,robbery,setSal,fire,wages,clients,capacity,cartTotal,have,put,can,sum,eur,advert,grow,lvlCost,borrow,loanMax,runCo,news,refp,present,stockVal,team,dealFor,sign,ranking,avg};
+if(typeof module!=='undefined')module.exports={trigger,rollEvents,SECT,FIRMS,ROLE,ROLES,newGame,newCo,addProduct,order,advice,endDay,skip,resolve,cands,hire,person,coVal,groupVal,offer,ask,floor,buyFirm,buyers,sellCo,robbery,setSal,fire,wages,clients,capacity,cartTotal,have,put,can,sum,eur,advert,grow,lvlCost,borrow,loanMax,runCo,news,refp,present,stockVal,team,dealFor,sign,ranking,avg};
